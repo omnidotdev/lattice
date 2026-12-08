@@ -4,7 +4,7 @@
   "private": true,
   "description": "Federated GraphQL gateway for the Omni ecosystem.",
   "type": "module",
-  "packageManager": "bun@1.4.2",
+  "packageManager": "bun@1.4.4",
   "repository": {
     "type": "git",
     "url": "https://github.com/omnidotdev/lattice.git"
