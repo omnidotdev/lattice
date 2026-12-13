@@ -14,22 +14,49 @@ permissions:
 
 jobs:
   release:
-    uses: omnidotdev/.github/.github/workflows/release.yml@master
-    secrets: inherit
-    with:
-      timeout-minutes: 15
-      fetch-depth: 0
-      install-command: bun install
-      version-script: "bun run version && cargo update --workspace && git add Cargo.toml Cargo.lock"
-      publish-script: "echo \"Publishing lattice@$(jq -r '.version' package.json)\""
-      pr-title: "chore(release): version packages"
-      commit-message: "chore(release): version packages"
-      version-commit-files: CHANGELOG.md package.json
+    name: Handle release 🦋
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      version_commit: ${{ steps.detect_version_commit.outputs.version_commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # pin Bun so the toolchain does not drift with floating latest
+          bun-version-file: package.json
+      - name: Install dependencies
+        run: bun install
+      - name: Create release pull request
+        id: changesets
+        uses: changesets/action@v1.4.9
+        with:
+          version: bun run version && cargo update --workspace && git add Cargo.toml Cargo.lock
+          publish: |
+            echo "Publishing lattice@$(jq -r '.version' package.json)"
+          title: "chore(release): version packages"
+          commit: "chore(release): version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Detect version commit
+        id: detect_version_commit
+        run: |
+          # Detect the merged "version packages" commit even when changesets/action sets published=false
+          FILES=$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")
+          if echo "$FILES" | grep -q '^CHANGELOG.md$' \
+            && echo "$FILES" | grep -q '^package.json$'; then
+            echo "version_commit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "version_commit=false" >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     name: Build ${{ matrix.target }} 🔨
     needs: release
-    if: needs.release.outputs.published == 'true' || needs.release.outputs.version-commit == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.release.outputs.published == 'true' || needs.release.outputs.version_commit == 'true' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 30
     strategy:
       matrix:
@@ -77,7 +104,7 @@ jobs:
   image:
     name: Build image ${{ matrix.platform }} 🐳
     needs: release
-    if: needs.release.outputs.published == 'true' || needs.release.outputs.version-commit == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.release.outputs.published == 'true' || needs.release.outputs.version_commit == 'true' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -128,7 +155,7 @@ jobs:
   image-merge:
     name: Merge image manifest 🐳
     needs: [release, image]
-    if: needs.release.outputs.published == 'true' || needs.release.outputs.version-commit == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.release.outputs.published == 'true' || needs.release.outputs.version_commit == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -167,7 +194,7 @@ jobs:
   publish:
     name: Create GitHub Release
     needs: [release, build, image-merge]
-    if: needs.release.outputs.published == 'true' || needs.release.outputs.version-commit == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.release.outputs.published == 'true' || needs.release.outputs.version_commit == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
