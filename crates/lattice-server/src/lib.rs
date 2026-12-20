@@ -675,6 +675,62 @@ auth:
         assert_eq!(status_for(&app, "198.51.100.4:5000", Some("")).await, StatusCode::OK);
     }
 
+    // DEFAULT HAZARD: exposed directly (no proxy), the default 1 hop trusts a
+    // client-written right-most entry, so a client rotates its key at will
+    #[tokio::test]
+    async fn review_direct_exposure_default_cannot_rotate_key() {
+        let app = limited_app("");
+        let client = "198.51.100.1:5000";
+
+        assert_eq!(status_for(&app, client, Some("1.1.1.1")).await, StatusCode::OK);
+        assert_eq!(
+            status_for(&app, client, Some("1.1.1.2")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    // BUG 2 end to end: a client behind one proxy escapes its own bucket by
+    // prepending a non-UTF-8 entry the proxy passes through
+    #[tokio::test]
+    async fn review_non_utf8_prefix_cannot_escape_bucket() {
+        let app = limited_app("");
+
+        assert_eq!(status_for(&app, EDGE, Some("203.0.113.7")).await, StatusCode::OK);
+        let body = serde_json::json!({ "query": "{ __typename }" });
+        let request = Request::builder()
+            .method("POST")
+            .uri("/graphql")
+            .header("content-type", "application/json")
+            .header(
+                "x-forwarded-for",
+                axum::http::HeaderValue::from_bytes(b"\xff, 203.0.113.7").unwrap(),
+            )
+            .extension(axum::extract::ConnectInfo(
+                EDGE.parse::<std::net::SocketAddr>().unwrap(),
+            ))
+            .body(Body::from(serde_json::to_vec(&body).unwrap()))
+            .unwrap();
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    // BUG 1 end to end: one IPv6 /64 rotates through addresses, directly exposed
+    #[tokio::test]
+    async fn review_ipv6_slash64_cannot_rotate_key() {
+        let app = limited_app("  client_ip:\n    trusted_hops: 0\n");
+
+        assert_eq!(
+            status_for(&app, "[2001:db8:abcd:12::1]:5000", None).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            status_for(&app, "[2001:db8:abcd:12::2]:5000", None).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
     #[tokio::test]
     async fn contracts_config_builds_registry() {
         let config: lattice_config::Config = serde_yaml::from_str(

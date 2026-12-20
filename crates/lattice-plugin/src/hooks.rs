@@ -11,7 +11,8 @@ pub struct OnRequestInput {
     /// Optional variables.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variables: Option<serde_json::Value>,
-    /// Client IP from x-forwarded-for.
+    /// Client IP. Reserved: the gateway does not populate it yet, so plugins
+    /// receive no `client_ip` field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub client_ip: Option<String>,
 }

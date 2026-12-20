@@ -49,6 +49,8 @@ docker run -v ./lattice.yaml:/etc/lattice/lattice.yaml \
   ghcr.io/omnidotdev/lattice
 ```
 
+If Lattice is exposed directly with no proxy, set `server.client_ip.trusted_hops: 0`, or clients can choose their own rate-limit key.
+
 ## Configuration
 
 ```yaml
@@ -68,7 +70,9 @@ subgraphs:
     url: http://products:4002/graphql
 ```
 
-`server.client_ip.trusted_hops` sets which `X-Forwarded-For` entry the rate limiter treats as the client, counting back from the connection Lattice receives. Unset means `1` (the right-most entry), and `0` uses the connecting address. A missing header or an entry that is not an IP address falls back to the connecting address.
+`server.client_ip.trusted_hops` sets which `X-Forwarded-For` entry the rate limiter treats as the client, counting back from the connection Lattice receives: `1` is the right-most entry, and `0` ignores the header and uses the connecting address. When it is unset, Lattice trusts one hop only for connections from a private or loopback address, and logs a warning at startup. A missing header or an entry that is not an IP address falls back to the connecting address. IPv6 clients are limited per /64.
+
+If Lattice is exposed directly with no proxy, set `trusted_hops: 0`, or clients can choose their own rate-limit key.
 
 See the [configuration reference](https://docs.omni.dev/products/lattice/configuration) for auth, caching, rate limiting, persisted queries, telemetry, and plugin options.
 
