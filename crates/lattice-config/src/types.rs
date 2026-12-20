@@ -69,6 +69,24 @@ pub struct ServerConfig {
     pub listen: String,
     #[serde(default)]
     pub playground: Option<bool>,
+    #[serde(default)]
+    pub client_ip: Option<ClientIpConfig>,
+}
+
+/// How the rate limiter finds the client address behind reverse proxies
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClientIpConfig {
+    /// Number of trusted proxy hops for X-Forwarded-For
+    ///
+    /// Count only HTTP proxies that set or append the header. The client is
+    /// the entry this many positions from the right of the header, and `0`
+    /// ignores the header and uses the socket peer. Unset trusts one hop when
+    /// the socket peer is a private, loopback, link-local or shared (CGNAT)
+    /// address, or when there is no socket peer, and uses a public peer as
+    /// the client.
+    #[serde(default)]
+    pub trusted_hops: Option<usize>,
 }
 
 fn default_listen() -> String {

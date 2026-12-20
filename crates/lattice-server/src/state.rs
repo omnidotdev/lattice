@@ -337,6 +337,9 @@ fn init_rate_limiter(config: &Config) -> RateLimiterInit {
                 .as_ref()
                 .and_then(|d| parse_window(&d.window).map(|w| (d.requests, w)));
             tracing::info!("rate limiter enabled");
+            if config.server.client_ip.as_ref().and_then(|c| c.trusted_hops).is_none() {
+                tracing::warn!("{}", crate::rate_limit::UNSET_HOPS_WARNING);
+            }
             (Some(Arc::new(limiter)), defaults)
         }
         Err(e) => {
