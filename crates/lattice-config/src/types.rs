@@ -79,9 +79,12 @@ pub struct ServerConfig {
 pub struct ClientIpConfig {
     /// Number of trusted proxy hops for X-Forwarded-For
     ///
-    /// The client is the entry this many positions from the right of the
-    /// header. `0` ignores the header and uses the socket peer. Unset means
-    /// `1`, a single proxy such as an ingress or load balancer.
+    /// Count only HTTP proxies that set or append the header. The client is
+    /// the entry this many positions from the right of the header, and `0`
+    /// ignores the header and uses the socket peer. Unset trusts one hop when
+    /// the socket peer is a private, loopback, link-local or shared (CGNAT)
+    /// address, or when there is no socket peer, and uses a public peer as
+    /// the client.
     #[serde(default)]
     pub trusted_hops: Option<usize>,
 }

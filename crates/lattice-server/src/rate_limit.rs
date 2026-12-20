@@ -17,6 +17,18 @@ use crate::SharedState;
 /// balancer) on the same network appends the client to `x-forwarded-for`
 pub const DEFAULT_TRUSTED_HOPS: usize = 1;
 
+/// Logged at startup when rate limiting is on and `trusted_hops` is unset.
+///
+/// The unset default trusts a private peer to have written the right-most
+/// entry, which only holds when that peer is an HTTP proxy. An L4 hop that
+/// rewrites the source address (a Kubernetes Service, docker-proxy, a TCP
+/// load balancer on a private network) or a client on the same network
+/// leaves the client writing that entry itself.
+pub const UNSET_HOPS_WARNING: &str = "server.client_ip.trusted_hops is unset, so one X-Forwarded-For hop is \
+     trusted for connections from private addresses. Count only HTTP proxies that set or append \
+     X-Forwarded-For. If a load balancer, NAT or Kubernetes Service hands Lattice a private source \
+     address, or clients share its network, set trusted_hops explicitly (0 when no such proxy exists)";
+
 /// Warns once when requests arrive without a socket peer
 static NO_PEER_WARNING: Once = Once::new();
 
@@ -27,6 +39,8 @@ static NO_PEER_WARNING: Once = Once::new();
 /// shared (CGNAT) address, the way a proxy on the same network connects. A
 /// peer on a public address is treated as the client itself, so a client
 /// reaching an exposed listener cannot choose its key with a forged header.
+/// A private peer is not proof of an HTTP proxy, which is why an unset value
+/// logs [`UNSET_HOPS_WARNING`] at startup.
 pub const fn trusted_hops_for(configured: Option<usize>, peer: Option<IpAddr>) -> usize {
     match (configured, peer) {
         (Some(hops), _) => hops,

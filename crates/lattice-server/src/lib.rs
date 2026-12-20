@@ -731,6 +731,41 @@ auth:
         );
     }
 
+    // REVIEW 2: unset hops, no HTTP proxy, but the socket peer is private
+    // because an L4 hop rewrote the source (k8s Service SNAT, docker-proxy,
+    // a TCP load balancer on a private network). The default cannot tell this
+    // from an HTTP proxy, so the client's own entry is trusted and can rotate.
+    // The startup warning covers it, and an explicit `trusted_hops: 0` closes
+    // it
+    #[tokio::test]
+    async fn review2_unset_hops_behind_snat_needs_explicit_config() {
+        let snat = "10.0.0.5:30000";
+
+        let unset = limited_app("");
+        assert_eq!(status_for(&unset, snat, Some("1.1.1.1")).await, StatusCode::OK);
+        assert_eq!(status_for(&unset, snat, Some("1.1.1.2")).await, StatusCode::OK);
+
+        let explicit = limited_app("  client_ip:\n    trusted_hops: 0\n");
+        assert_eq!(status_for(&explicit, snat, Some("1.1.1.1")).await, StatusCode::OK);
+        assert_eq!(
+            status_for(&explicit, snat, Some("1.1.1.2")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    #[test]
+    fn review2_unset_hops_warning_points_at_explicit_config() {
+        let warning = crate::rate_limit::UNSET_HOPS_WARNING;
+        for phrase in [
+            "trusted_hops",
+            "Kubernetes Service",
+            "NAT",
+            "0 when no such proxy exists",
+        ] {
+            assert!(warning.contains(phrase), "warning does not mention {phrase}");
+        }
+    }
+
     #[tokio::test]
     async fn contracts_config_builds_registry() {
         let config: lattice_config::Config = serde_yaml::from_str(
