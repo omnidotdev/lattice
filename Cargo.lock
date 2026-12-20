@@ -2213,7 +2213,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-auth"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cargo-husky",
  "jsonwebtoken",
@@ -2228,7 +2228,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-cache"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cargo-husky",
  "deadpool-redis",
@@ -2240,7 +2240,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "axum 0.8.8",
@@ -2265,7 +2265,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-config"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cargo-husky",
  "notify",
@@ -2280,7 +2280,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-connectors"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-execution"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "cargo-husky",
@@ -2326,7 +2326,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-federation"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cargo-husky",
  "graphql-tools",
@@ -2336,7 +2336,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-plugin"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "extism",
  "lattice-config",
@@ -2350,7 +2350,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-rate-limit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cargo-husky",
  "deadpool-redis",
@@ -2361,7 +2361,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-server"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "axum 0.8.8",
@@ -2393,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-telemetry"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum 0.8.8",
  "cargo-husky",
