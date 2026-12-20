@@ -3,7 +3,7 @@ mod types;
 mod watcher;
 
 pub use types::{
-    ApiKeyEntry, ApiKeysConfig, Config, ContractVariantConfig, ContractsConfig, CorsConfig, CsrfConfig,
+    ApiKeyEntry, ApiKeysConfig, ClientIpConfig, Config, ContractVariantConfig, ContractsConfig, CorsConfig, CsrfConfig,
     GrpcConnectorConfig, GrpcMethodMapping, JwtConfig, JwtProviderConfig, LimitsConfig, McpConfig,
     PersistedQueriesConfig, PluginConfig, PostgresConnectorConfig, PostgresQueryMapping, PrometheusConfig,
     ResourceAuthConfig, ResourceAuthOverride, RestConnectorConfig, RestFieldMapping, SubgraphConfig, TelemetryConfig,
@@ -756,5 +756,63 @@ auth:
         assert_eq!(api_keys.keys[0].name, "mobile-app");
         let resources = auth.resources.unwrap();
         assert_eq!(resources.mcp.unwrap().default, Some("anonymous".into()));
+    }
+
+    #[test]
+    fn server_client_ip_trusted_hops() {
+        let config: Config = serde_yaml::from_str(
+            r#"
+server:
+  listen: "0.0.0.0:4000"
+  client_ip:
+    trusted_hops: 2
+supergraph:
+  path: ./supergraph.graphql
+"#,
+        )
+        .unwrap();
+
+        assert_eq!(config.server.client_ip.unwrap().trusted_hops, Some(2));
+    }
+
+    #[test]
+    fn server_client_ip_defaults_to_unset() {
+        let config: Config = serde_yaml::from_str(
+            r#"
+server:
+  listen: "0.0.0.0:4000"
+  client_ip: {}
+supergraph:
+  path: ./supergraph.graphql
+"#,
+        )
+        .unwrap();
+
+        assert!(config.server.client_ip.unwrap().trusted_hops.is_none());
+    }
+
+    #[test]
+    fn server_client_ip_rejects_unknown_and_negative_values() {
+        let unknown = serde_yaml::from_str::<Config>(
+            r"
+server:
+  client_ip:
+    trusted_proxies: 2
+supergraph:
+  path: ./supergraph.graphql
+",
+        );
+        assert!(unknown.is_err());
+
+        let negative = serde_yaml::from_str::<Config>(
+            r"
+server:
+  client_ip:
+    trusted_hops: -1
+supergraph:
+  path: ./supergraph.graphql
+",
+        );
+        assert!(negative.is_err());
     }
 }

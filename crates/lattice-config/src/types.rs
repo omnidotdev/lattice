@@ -69,6 +69,21 @@ pub struct ServerConfig {
     pub listen: String,
     #[serde(default)]
     pub playground: Option<bool>,
+    #[serde(default)]
+    pub client_ip: Option<ClientIpConfig>,
+}
+
+/// How the rate limiter finds the client address behind reverse proxies
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClientIpConfig {
+    /// Number of trusted proxy hops for X-Forwarded-For
+    ///
+    /// The client is the entry this many positions from the right of the
+    /// header. `0` ignores the header and uses the socket peer. Unset means
+    /// `1`, a single proxy such as an ingress or load balancer.
+    #[serde(default)]
+    pub trusted_hops: Option<usize>,
 }
 
 fn default_listen() -> String {

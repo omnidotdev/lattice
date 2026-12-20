@@ -142,7 +142,14 @@ pub async fn run(config_path: &Path, hot_reload: bool) -> Result<(), ServeError>
             source: e,
         })?;
 
-    axum::serve(listener, app).await.map_err(ServeError::Server)?;
+    // expose the socket peer so the rate limiter can key on it when no
+    // trusted proxy forwarded the client
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await
+    .map_err(ServeError::Server)?;
 
     lattice_telemetry::shutdown();
 

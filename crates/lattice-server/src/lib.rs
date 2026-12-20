@@ -565,6 +565,116 @@ auth:
         assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 
+    /// Router allowing one request per client, with `client_ip` settings
+    /// given as YAML under `server` (empty for the default)
+    fn limited_app(client_ip_yaml: &str) -> Router {
+        let config: lattice_config::Config = serde_yaml::from_str(&format!(
+            "server:\n  listen: \"0.0.0.0:4000\"\n{client_ip_yaml}supergraph:\n  path: ./supergraph.graphql\n"
+        ))
+        .unwrap();
+
+        let mut state = AppState::new(config, None);
+        state.rate_limiter = Some(std::sync::Arc::new(InMemoryRateLimiter::new()));
+        state.rate_limit_defaults = Some((1, 3600));
+        router(std::sync::Arc::new(ArcSwap::from(std::sync::Arc::new(state))))
+    }
+
+    /// Send one GraphQL request from `peer` with an optional `x-forwarded-for`
+    async fn status_for(app: &Router, peer: &str, forwarded_for: Option<&str>) -> StatusCode {
+        let body = serde_json::json!({ "query": "{ __typename }" });
+        let mut builder = Request::builder()
+            .method("POST")
+            .uri("/graphql")
+            .header("content-type", "application/json")
+            .extension(axum::extract::ConnectInfo(
+                peer.parse::<std::net::SocketAddr>().unwrap(),
+            ));
+        if let Some(value) = forwarded_for {
+            builder = builder.header("x-forwarded-for", value);
+        }
+        let request = builder.body(Body::from(serde_json::to_vec(&body).unwrap())).unwrap();
+
+        app.clone().oneshot(request).await.unwrap().status()
+    }
+
+    const EDGE: &str = "10.0.0.2:41000";
+
+    #[tokio::test]
+    async fn rate_limit_spoofed_leading_entry_cannot_rotate_key() {
+        let app = limited_app("");
+
+        assert_eq!(status_for(&app, EDGE, Some("203.0.113.7")).await, StatusCode::OK);
+        assert_eq!(
+            status_for(&app, EDGE, Some("1.2.3.4, 203.0.113.7")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            status_for(&app, EDGE, Some("5.6.7.8, 203.0.113.7")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    #[tokio::test]
+    async fn rate_limit_spoofed_leading_entry_cannot_rotate_key_at_configured_hops() {
+        let app = limited_app("  client_ip:\n    trusted_hops: 2\n");
+
+        assert_eq!(
+            status_for(&app, EDGE, Some("203.0.113.7, 10.0.0.9")).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            status_for(&app, EDGE, Some("1.2.3.4, 203.0.113.7, 10.0.0.9")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    #[tokio::test]
+    async fn rate_limit_separates_clients_behind_one_proxy() {
+        let app = limited_app("");
+
+        assert_eq!(status_for(&app, EDGE, Some("203.0.113.7")).await, StatusCode::OK);
+        assert_eq!(status_for(&app, EDGE, Some("203.0.113.8")).await, StatusCode::OK);
+        assert_eq!(
+            status_for(&app, EDGE, Some("203.0.113.7")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    #[tokio::test]
+    async fn rate_limit_zero_hops_keys_on_socket_peer() {
+        let app = limited_app("  client_ip:\n    trusted_hops: 0\n");
+
+        assert_eq!(
+            status_for(&app, "198.51.100.1:5000", Some("203.0.113.7")).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            status_for(&app, "198.51.100.1:5001", Some("203.0.113.8")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            status_for(&app, "198.51.100.2:5000", Some("203.0.113.7")).await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn rate_limit_missing_or_malformed_header_keys_on_socket_peer() {
+        let app = limited_app("");
+
+        assert_eq!(status_for(&app, "198.51.100.1:5000", None).await, StatusCode::OK);
+        assert_eq!(status_for(&app, "198.51.100.2:5000", None).await, StatusCode::OK);
+        assert_eq!(
+            status_for(&app, "198.51.100.1:5001", Some("not-an-ip")).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            status_for(&app, "198.51.100.3:5000", Some("not-an-ip")).await,
+            StatusCode::OK
+        );
+        assert_eq!(status_for(&app, "198.51.100.4:5000", Some("")).await, StatusCode::OK);
+    }
+
     #[tokio::test]
     async fn contracts_config_builds_registry() {
         let config: lattice_config::Config = serde_yaml::from_str(

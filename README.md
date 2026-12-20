@@ -55,6 +55,8 @@ docker run -v ./lattice.yaml:/etc/lattice/lattice.yaml \
 server:
   listen: "0.0.0.0:4000"
   playground: true
+  client_ip:
+    trusted_hops: 1 # reverse proxies in front of Lattice that append to X-Forwarded-For
 
 supergraph:
   path: ./supergraph.graphql
@@ -65,6 +67,8 @@ subgraphs:
   products:
     url: http://products:4002/graphql
 ```
+
+`server.client_ip.trusted_hops` sets which `X-Forwarded-For` entry the rate limiter treats as the client, counting back from the connection Lattice receives. Unset means `1` (the right-most entry), and `0` uses the connecting address. A missing header or an entry that is not an IP address falls back to the connecting address.
 
 See the [configuration reference](https://docs.omni.dev/products/lattice/configuration) for auth, caching, rate limiting, persisted queries, telemetry, and plugin options.
 
