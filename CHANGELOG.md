@@ -1,5 +1,11 @@
 # @omnidotdev/lattice
 
+## 0.4.1
+
+### Patch Changes
+
+- [#36](https://github.com/omnidotdev/lattice/pull/36) [`2700914`](https://github.com/omnidotdev/lattice/commit/270091486900bb302914e070acd7a012207c489b) Thanks [@coopbri](https://github.com/coopbri)! - Rate limiting now gives each client its own limit behind a reverse proxy, set with the new `server.client_ip.trusted_hops` option.
+
 ## 0.4.0
 
 ### Minor Changes
